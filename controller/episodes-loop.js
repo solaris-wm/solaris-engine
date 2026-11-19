@@ -64,6 +64,9 @@ const {
   BothLookAwayEvalEpisode,
 } = require("./episode-handlers/eval/both-look-away-eval-episode");
 const {
+  CoMovementAlwaysRelativeMotionEvalEpisode,
+} = require("./episode-handlers/eval/co-movement-eval-episode");
+const {
   OneLooksAwayEvalEpisode,
 } = require("./episode-handlers/eval/one-looks-away-eval-episode");
 const {
@@ -110,6 +113,7 @@ const episodeClassMap = {
   rotationEval: RotationEvalEpisode,
   turnToLookEval: TurnToLookEvalEpisode,
   turnToLookOppositeEval: TurnToLookOppositeEvalEpisode,
+  coMovementAlwaysRelativeMotionEval: CoMovementAlwaysRelativeMotionEvalEpisode,
 };
 
 /**
@@ -125,6 +129,7 @@ const evalEpisodeClasses = [
   RotationEvalEpisode,
   TurnToLookEvalEpisode,
   TurnToLookOppositeEvalEpisode,
+  CoMovementAlwaysRelativeMotionEvalEpisode,
 ];
 
 /**
