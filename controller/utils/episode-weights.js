@@ -27,6 +27,7 @@ const episodeTypicalLengths = {
   rotationEval: 60,
   turnToLookEval: 60,
   turnToLookOppositeEval: 60,
+  coMovementEval: 60,
 };
 
 /**
