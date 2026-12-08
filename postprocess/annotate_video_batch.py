@@ -43,6 +43,7 @@ import numpy as np
 from tqdm import tqdm
 
 from render_voxels import _find_state_names, _load_names as load_state_names
+from video_encoding import DEFAULT_QUALITY, H264Writer
 
 
 def parse_arguments():
@@ -592,19 +593,11 @@ def concatenate_videos_vertically(
     out_height = sum(heights)
     out_width = target_width
 
-    # Create video writer
-    fourcc = cv2.VideoWriter_fourcc(*"mp4v")
-    out = cv2.VideoWriter(str(output_path), fourcc, fps, (out_width, out_height))
-
-    if not out.isOpened():
-        raise RuntimeError(f"Cannot create output video file '{output_path}'")
-
-    # Write concatenated frames
-    for frame_tuple in zip(*per_player_frames):
-        combined = np.vstack(frame_tuple)
-        out.write(combined)
-
-    out.release()
+    # H.264 via ffmpeg (libx264: runs anywhere, no NVENC session limit across workers)
+    with H264Writer(output_path, fps, encoder="libx264", quality=DEFAULT_QUALITY,
+                    size=(out_width, out_height)) as out:
+        for frame_tuple in zip(*per_player_frames):
+            out.write(np.vstack(frame_tuple))
 
 
 def extract_video_key(video_name: str) -> Optional[str]:

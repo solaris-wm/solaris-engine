@@ -18,11 +18,15 @@ import numpy as np
 
 import voxel_io
 
-
-# Unconsumed frames within this many seconds of the recording start/end are
-# considered normal (the camera typically starts before and ends after the
-# episode actions).
-_BOUNDARY_GRACE_SEC = 10.0
+from video_encoding import (
+    DEFAULT_QUALITY,
+    ENCODERS,
+    H264Writer,
+    check_encoder,
+    ffmpeg_version,
+    quality_args,
+    resolve_ffmpeg,
+)
 
 
 @dataclass
@@ -31,7 +35,8 @@ class AlignmentInput:
     camera_meta_path: Path
     output_video_path: Path
     output_metadata_path: Path
-    encoder: str = "libx264"
+    # "auto" = reuse the encoder the camera recorded with (from its metadata)
+    encoder: str = "auto"
 
 
 def _load_actions(path: Path) -> List[Dict[str, Any]]:
@@ -202,31 +207,30 @@ def _match_actions_to_frames(
     frame_usage = Counter(frame_indices)
     duplicate_frames = {idx: cnt for idx, cnt in frame_usage.items() if cnt > 1}
 
+    # The recording spans the whole session (several episodes plus the time
+    # between them), so the checks below only look at THIS episode's span:
+    # its first to last matched frame. Frames outside it belong to other
+    # episodes or to gaps between episodes and are expected to be unused.
+    # (frame_indices is non-decreasing: frame_ptr never moves backwards.)
+    span_lo = frame_indices[0] if frame_indices else 0
+    span_hi = frame_indices[-1] if frame_indices else -1
+
     # --- Check for interior unconsumed frames ---
-    # Frames within _BOUNDARY_GRACE_SEC of recording start/end are OK.
-    # Any other unconsumed frame is flagged.
+    # A frame inside the episode span that no action maps to: two frames fell
+    # between consecutive actions (a late action, or timing jitter).
     consumed_set = set(frame_indices)
-    rec_start = frame_timestamps[0] if frame_timestamps else 0.0
-    rec_end = frame_timestamps[-1] if frame_timestamps else 0.0
-    interior_unconsumed: List[int] = []
-    for i in range(n_frames):
-        if i in consumed_set:
-            continue
-        t = frame_timestamps[i]
-        if (t - rec_start) <= _BOUNDARY_GRACE_SEC:
-            continue  # within start grace period
-        if (rec_end - t) <= _BOUNDARY_GRACE_SEC:
-            continue  # within end grace period
-        interior_unconsumed.append(i)
+    interior_unconsumed: List[int] = [
+        i for i in range(span_lo, span_hi + 1) if i not in consumed_set
+    ]
 
     # --- Check for dropped frames (large inter-frame gaps) ---
     # A gap significantly larger than 1/fps suggests x11grab missed a frame.
     expected_interval = 1.0 / fps
     gap_threshold = expected_interval * 1.8  # e.g. 90ms for 20fps (50ms expected)
     dropped_frame_gaps: List[Dict[str, Any]] = []
-    for i in range(1, n_frames):
+    for i in range(span_lo + 1, span_hi + 1):
         gap = frame_timestamps[i] - frame_timestamps[i - 1]
-        if gap > gap_threshold and (frame_timestamps[i - 1] - rec_start) > _BOUNDARY_GRACE_SEC:
+        if gap > gap_threshold:
             dropped_frame_gaps.append({
                 "between_frames": [i - 1, i],
                 "gap_sec": round(gap, 4),
@@ -246,6 +250,7 @@ def _match_actions_to_frames(
         "min_delta_sec": min(time_deltas) if time_deltas else 0.0,
         "max_delta_sec": max(time_deltas) if time_deltas else 0.0,
         "duplicate_frame_count": len(duplicate_frames),
+        "episode_span_frames": span_hi - span_lo + 1,
         "interior_unconsumed_count": len(interior_unconsumed),
         "dropped_frame_gaps": len(dropped_frame_gaps),
     }
@@ -259,45 +264,26 @@ def _match_actions_to_frames(
 # Frame extraction (shared by both modes)
 # ---------------------------------------------------------------------------
 
-def _build_ffmpeg_cmd(
-    width: int,
-    height: int,
-    fps: float,
-    output_path: Path,
-    encoder: str = "libx264",
-    crf: int = 18,
-) -> List[str]:
-    """Build the ffmpeg command for the chosen encoder."""
-    # stderr is drained only after the last frame, so keep it quiet or it can fill the pipe and stall ffmpeg.
-    cmd = [
-        "ffmpeg", "-y", "-nostats", "-loglevel", "error",
-        "-f", "rawvideo",
-        "-pix_fmt", "bgr24",
-        "-s", f"{width}x{height}",
-        "-r", str(fps),
-        "-i", "pipe:0",
-    ]
+# Encoding (ffmpeg resolution, encoder checks, quality knob) lives in
+# video_encoding.py, shared with the other video writers.
 
-    if encoder == "h264_nvenc":
-        cmd += [
-            "-c:v", "h264_nvenc",
-            "-cq", str(crf),
-            "-preset", "p5",
-        ]
+
+def resolve_encoding(requested: str, camera_meta: Dict[str, Any]) -> Tuple[str, int]:
+    """Pick (encoder, quality) for an episode.
+
+    ``requested`` is "auto" (reuse the recording's encoder) or an explicit
+    encoder. Quality always follows the recording. Recordings without the
+    metadata (older runs) fall back to libx264 at DEFAULT_QUALITY, which
+    works on any machine.
+    """
+    if requested == "auto":
+        encoder = camera_meta.get("video_encoder") or "libx264"
+        if encoder not in ENCODERS:
+            raise RuntimeError(f"camera metadata has unknown video_encoder {encoder!r}")
     else:
-        cmd += [
-            "-c:v", "libx264",
-            "-profile:v", "high",
-            "-crf", str(crf),
-            "-preset", "veryfast",
-        ]
-
-    cmd += [
-        "-pix_fmt", "yuv420p",
-        "-movflags", "+faststart",
-        str(output_path),
-    ]
-    return cmd
+        encoder = requested
+    quality = int(camera_meta.get("video_quality", DEFAULT_QUALITY))
+    return encoder, quality
 
 
 def _write_frames_by_index(
@@ -305,8 +291,8 @@ def _write_frames_by_index(
     frame_indices: List[int],
     fps: float,
     output_path: Path,
-    encoder: str = "libx264",
-    crf: int = 18,
+    encoder: str,
+    quality: int,
 ) -> None:
     """Extract selected frames and encode to H.264 via piped FFmpeg.
 
@@ -327,16 +313,8 @@ def _write_frames_by_index(
     width = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
     height = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
 
-    output_path.parent.mkdir(parents=True, exist_ok=True)
-
-    ffmpeg_cmd = _build_ffmpeg_cmd(width, height, fps, output_path, encoder, crf)
-    ffmpeg_proc = subprocess.Popen(
-        ffmpeg_cmd,
-        stdin=subprocess.PIPE,
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.PIPE,
-    )
-    assert ffmpeg_proc.stdin is not None
+    writer = H264Writer(output_path, fps, encoder=encoder, quality=quality,
+                        size=(width, height))
 
     last_frame_idx = -1
     last_frame = None
@@ -344,46 +322,35 @@ def _write_frames_by_index(
     reads_count = 0
     cache_hits = 0
 
-    try:
-        for i, frame_idx in enumerate(frame_indices):
-            if frame_idx < 0 or frame_idx >= total_frames:
-                raise RuntimeError(
-                    f"Action {i} maps to frame {frame_idx}, but camera only has {total_frames} frames"
-                )
-
-            if frame_idx == last_frame_idx and last_frame is not None:
-                ffmpeg_proc.stdin.write(last_frame.tobytes())
-                cache_hits += 1
-            else:
-                if frame_idx != last_frame_idx + 1:
-                    cap.set(cv2.CAP_PROP_POS_FRAMES, frame_idx)
-                    seeks_count += 1
-
-                ret, frame = cap.read()
-                reads_count += 1
-
-                if not ret:
+    with writer:
+        try:
+            for i, frame_idx in enumerate(frame_indices):
+                if frame_idx < 0 or frame_idx >= total_frames:
                     raise RuntimeError(
-                        f"Failed to read frame {frame_idx} from camera recording"
+                        f"Action {i} maps to frame {frame_idx}, but camera only has {total_frames} frames"
                     )
 
-                ffmpeg_proc.stdin.write(frame.tobytes())
-                last_frame_idx = frame_idx
-                last_frame = frame.copy()
-    finally:
-        cap.release()
-        try:
-            ffmpeg_proc.stdin.close()
-        except (BrokenPipeError, OSError, ValueError):
-            pass
-        ffmpeg_proc.stdin = None  # prevent communicate() from flushing closed stdin (Python 3.10)
-        _, stderr_bytes = ffmpeg_proc.communicate(timeout=120)
+                if frame_idx == last_frame_idx and last_frame is not None:
+                    writer.write(last_frame)
+                    cache_hits += 1
+                else:
+                    if frame_idx != last_frame_idx + 1:
+                        cap.set(cv2.CAP_PROP_POS_FRAMES, frame_idx)
+                        seeks_count += 1
 
-    if ffmpeg_proc.returncode != 0:
-        stderr_text = stderr_bytes.decode("utf-8", errors="replace")[-2000:]
-        raise RuntimeError(
-            f"FFmpeg encoding failed (rc={ffmpeg_proc.returncode}):\n{stderr_text}"
-        )
+                    ret, frame = cap.read()
+                    reads_count += 1
+
+                    if not ret:
+                        raise RuntimeError(
+                            f"Failed to read frame {frame_idx} from camera recording"
+                        )
+
+                    writer.write(frame)
+                    last_frame_idx = frame_idx
+                    last_frame = frame
+        finally:
+            cap.release()
 
     total_time = time.time() - start_time
     video_duration = len(frame_indices) / fps
@@ -426,6 +393,9 @@ def _build_action_mapping_wallclock(
 # Main entry point
 # ---------------------------------------------------------------------------
 
+_INTERIOR_UNCONSUMED_WARN_FRACTION = 0.01
+
+
 def _print_wallclock_warnings(diagnostics: Dict[str, Any]) -> None:
     """Print compact warnings for alignment quality issues."""
     parts: List[str] = []
@@ -435,9 +405,14 @@ def _print_wallclock_warnings(diagnostics: Dict[str, Any]) -> None:
     dup = diagnostics.get("duplicate_frame_count", 0)
     if dup:
         parts.append(f"{dup} duplicate frame(s)")
+    # A few skipped frames are normal: actions and frames both run at ~20 Hz,
+    # so jitter occasionally puts two frames between consecutive actions.
+    # Only warn when it's a noticeable share of the episode (counts are always
+    # recorded in the metadata diagnostics).
     interior = diagnostics.get("interior_unconsumed_count", 0)
-    if interior:
-        parts.append(f"{interior} interior unconsumed frame(s)")
+    span = diagnostics.get("episode_span_frames", 0)
+    if interior and interior > _INTERIOR_UNCONSUMED_WARN_FRACTION * span:
+        parts.append(f"{interior} interior unconsumed frame(s) of {span} in the episode")
     if parts:
         print(f"[align] WARNING: {'; '.join(parts)}", file=sys.stderr)
 
@@ -451,6 +426,18 @@ def align_recording(config: AlignmentInput) -> Dict[str, Any]:
     """
     actions = _load_actions(config.actions_path)
     camera_meta = _ensure_camera_meta(config.camera_meta_path)
+    encoder, quality = resolve_encoding(config.encoder, camera_meta)
+    try:
+        check_encoder(resolve_ffmpeg(), encoder)
+    except RuntimeError as exc:
+        if not (config.encoder == "auto" and encoder == "h264_nvenc"):
+            raise
+        # auto: recorded with NVENC but it is unavailable here; the quality
+        # setting gives matching quality on libx264.
+        print(f"[align] WARNING: {exc}\n[align] falling back to libx264 at the same quality",
+              file=sys.stderr)
+        encoder = "libx264"
+        check_encoder(resolve_ffmpeg(), encoder)
 
     fps = float(camera_meta["fps"])
     camera_start_time_sec = float(camera_meta["start_epoch_seconds"])
@@ -504,7 +491,8 @@ def align_recording(config: AlignmentInput) -> Dict[str, Any]:
     # Trim actions to only those that were matched
     matched_actions = actions[: len(frame_indices)]
 
-    _write_frames_by_index(recording_path, frame_indices, fps, config.output_video_path, encoder=config.encoder)
+    _write_frames_by_index(recording_path, frame_indices, fps, config.output_video_path,
+                           encoder, quality)
 
     action_times_sec = [float(a["epochTime"]) for a in matched_actions]
     mapping = _build_action_mapping_wallclock(
@@ -517,6 +505,13 @@ def align_recording(config: AlignmentInput) -> Dict[str, Any]:
         "recording_path": str(recording_path),
         "aligned_video_path": str(config.output_video_path),
         "alignment_mode": "wallclock",
+        "encoder": encoder,
+        "quality": quality,
+        "encoder_args": quality_args(encoder, quality),
+        "camera_encoder": camera_meta.get("video_encoder"),
+        "ffmpeg_path": resolve_ffmpeg(),
+        "ffmpeg_version": ffmpeg_version(resolve_ffmpeg()),
+        "opencv_version": cv2.__version__,
         "fps": fps,
         "camera_start_time_sec": camera_start_time_sec,
         "first_frame_time_sec": frame_timestamps[0] if frame_timestamps else None,
@@ -692,23 +687,26 @@ class BotConfig:
 
 
 def parse_args(argv: Iterable[str]) -> argparse.Namespace:
+    argv = list(argv)
+    # --check-encoder is a standalone mode that needs none of the episode inputs.
+    need_inputs = "--check-encoder" not in argv
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--actions-dir",
         type=Path,
-        required=True,
+        required=need_inputs,
         help="Directory containing Mineflayer action traces (*.json)",
     )
     parser.add_argument(
         "--camera-prefix",
         type=Path,
-        required=True,
+        required=need_inputs,
         help="Directory containing camera outputs (expects output_alpha/ and output_bravo/)",
     )
     parser.add_argument(
         "--bot",
         type=str,
-        required=True,
+        required=need_inputs,
         help="Which bot to process (capitalized NATO name, e.g. Alpha, Bravo, Charlie)",
     )
     parser.add_argument(
@@ -726,11 +724,18 @@ def parse_args(argv: Iterable[str]) -> argparse.Namespace:
     parser.add_argument(
         "--encoder",
         type=str,
-        default="libx264",
-        choices=["libx264", "h264_nvenc"],
-        help="Video encoder: libx264 (CPU) or h264_nvenc (NVIDIA GPU) (default: libx264)",
+        default="auto",
+        choices=["auto", *ENCODERS],
+        help="Video encoder: auto reuses the encoder the camera recorded with "
+        "(from its metadata; libx264 for older recordings), or force libx264 (CPU) "
+        "/ h264_nvenc (NVIDIA GPU). Quality always follows the recording. (default: auto)",
     )
-    return parser.parse_args(list(argv))
+    parser.add_argument(
+        "--check-encoder",
+        action="store_true",
+        help="Only verify that ffmpeg can encode with --encoder (not auto), print the ffmpeg in use, and exit",
+    )
+    return parser.parse_args(argv)
 
 
 def build_bot_config(
@@ -782,7 +787,7 @@ def ensure_metadata(meta_path: Path) -> None:
 def process_actions(
     actions_dir: Path,
     configs: Dict[str, BotConfig],
-    encoder: str = "libx264",
+    encoder: str = "auto",
 ) -> int:
     actions_processed = 0
     for actions_path in sorted(actions_dir.glob("*.json")):
@@ -843,7 +848,7 @@ def process_actions(
 def process_single_episode(
     episode_path: Path,
     configs: Dict[str, BotConfig],
-    encoder: str = "libx264",
+    encoder: str = "auto",
 ) -> bool:
     """Process a single episode file. Returns True if successful."""
     if episode_path.name.endswith("_meta.json"):
@@ -901,6 +906,16 @@ def process_single_episode(
 
 def main(argv: Iterable[str]) -> int:
     args = parse_args(argv)
+    if args.check_encoder:
+        try:
+            ffmpeg = resolve_ffmpeg()
+            check_encoder(ffmpeg, args.encoder)
+        except RuntimeError as exc:
+            print(f"[align] {exc}", file=sys.stderr)
+            return 1
+        print(f"[align] encoder {args.encoder} OK with {ffmpeg} "
+              f"(ffmpeg {ffmpeg_version(ffmpeg)}, opencv {cv2.__version__})")
+        return 0
     actions_dir = resolve_actions_dir(args.actions_dir.resolve())
     configs = build_bot_config(
         actions_dir=actions_dir,
@@ -910,6 +925,12 @@ def main(argv: Iterable[str]) -> int:
     )
 
     encoder = args.encoder
+    if encoder != "auto":  # with auto, each episode checks what its recording needs
+        try:
+            check_encoder(resolve_ffmpeg(), encoder)
+        except RuntimeError as exc:
+            print(f"[align] {exc}", file=sys.stderr)
+            return 1
 
     # Single-episode fast path if provided by orchestrator
     if args.episode_file:

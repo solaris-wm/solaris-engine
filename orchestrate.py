@@ -581,15 +581,56 @@ class InstanceManager:
             print("Error: --output-dir is required for postprocess")
             return
 
-        if encoder == "h264_nvenc" and workers > 8:
-            print(f"Warning: h264_nvenc supports at most 8 concurrent sessions; "
-                  f"capping workers from {workers} to 8")
-            workers = 8
-
+        encoder = encoder or "auto"
         output_dir = Path(output_dir)
         root = output_dir.parent
         actions_dir = root / "output"
         camera_root = root / "camera"
+
+        # Which encoders will be used: with "auto", each episode reuses the
+        # encoder its camera recorded with (libx264 for older recordings).
+        if encoder == "auto":
+            needed = set()
+            for meta_path in camera_root.glob("output_*/*/camera_*_meta.json"):
+                try:
+                    needed.add(json.loads(meta_path.read_text()).get("video_encoder") or "libx264")
+                except (OSError, ValueError):
+                    pass
+            needed = sorted(needed) or ["libx264"]
+            print(f"Encoder: auto -> {', '.join(needed)} (from camera recording metadata)")
+        else:
+            needed = [encoder]
+
+        # Preflight once per encoder: resolve ffmpeg and verify the encoder
+        # really works, instead of every episode failing with the same error.
+        def encoder_works(enc):
+            check = subprocess.run(
+                [sys.executable,
+                 str(Path(__file__).parent / "postprocess" / "process_recordings.py"),
+                 "--check-encoder", "--encoder", enc],
+                capture_output=True, text=True,
+            )
+            print((check.stdout + check.stderr).strip())
+            return check.returncode == 0
+
+        if encoder == "auto" and "h264_nvenc" in needed and not encoder_works("h264_nvenc"):
+            # Recorded with NVENC, but this machine can't encode with it (e.g.
+            # postprocessing elsewhere). The quality setting gives matching
+            # quality on libx264, so fall back rather than abort.
+            print("Warning: recordings used h264_nvenc but it is unavailable here; "
+                  "postprocessing with libx264 at the same quality setting")
+            encoder, needed = "libx264", ["libx264"]
+        for enc in needed:
+            if enc == "h264_nvenc" and encoder == "auto":
+                continue  # already checked above
+            if not encoder_works(enc):
+                print("Error: encoder preflight failed; aborting postprocess")
+                return
+
+        if "h264_nvenc" in needed and workers > 8:
+            print(f"Warning: h264_nvenc supports at most 8 concurrent sessions; "
+                  f"capping workers from {workers} to 8")
+            workers = 8
 
         print(f"Discovering episodes from {root}...")
         if debug:
@@ -769,9 +810,11 @@ def main():
     parser.add_argument(
         "--encoder",
         type=str,
-        default="libx264",
-        choices=["libx264", "h264_nvenc"],
-        help="Video encoder for postprocess: libx264 (CPU) or h264_nvenc (NVIDIA GPU) (default: libx264)",
+        default="auto",
+        choices=["auto", "libx264", "h264_nvenc"],
+        help="Video encoder for postprocess: auto reuses the encoder each camera "
+        "recorded with (libx264 for older recordings); or force libx264 (CPU) / "
+        "h264_nvenc (NVIDIA GPU). Quality always follows the recording (default: auto)",
     )
     parser.add_argument(
         "--output-dir",
