@@ -534,14 +534,14 @@ Eval episode types
 
 The script runs one batch per eval type:
 
-- ``rotationEval``
 - ``translationEval``
 - ``structureEval``
 - ``turnToLookEval``
 - ``turnToLookOppositeEval``
-- ``bothLookAwayEval``
 - ``oneLooksAwayEval``
 - ``coMovementEval``
+
+v2 drops two v1 eval types, following the NeurIPS 2026 camera-ready and arXiv v3: ``bothLookAwayEval`` (the Memory task, replaced by ``coMovementEval``) and ``rotationEval`` (Movement is now scored on ``translationEval`` only). Both are still available at tag ``v1.0``.
 
 For ``turnToLookEval`` and ``turnToLookOppositeEval`` the script uses 1 normal world and 32 episodes; for the rest, it uses 2 flatland worlds and 16 episodes per type. For ``coMovementEval`` it also disables structure generation in the flatland worlds (``--flatland_world_disable_structures 1``).
 
@@ -555,8 +555,6 @@ Data is written under ``<output-dir>/``. The following tree shows the directory 
    <output-dir>/
    ├── data_collection/
    │   └── eval/
-   │       ├── rotationEval/
-   │       │   └── ...
    │       ├── translationEval/
    │       │   └── ...
    │       ├── structureEval/
@@ -564,9 +562,6 @@ Data is written under ``<output-dir>/``. The following tree shows the directory 
    │       └── ... (other eval types)
    └── datasets/
        └── eval/
-           ├── rotationEval/
-           │   └── test/
-           │       └── ...
            ├── translationEval/
            │   └── test/
            │       └── ...
@@ -582,7 +577,7 @@ Data is written under ``<output-dir>/``. The following tree shows the directory 
    * - Path (relative to ``<output-dir>``)
      - Description
    * - ``data_collection/eval/<eval_type>/``
-     - Per-type batch directory. Structure under each ``<eval_type>`` (e.g. ``rotationEval``) mirrors ``data_collection/train/batch_<batch_id>/`` in :ref:`run.sh output layout <run-sh-output-layout>`: ``aligned/``, ``camera/``, ``compose_configs/``, ``data/``, ``logs/``, ``output/``. 
+     - Per-type batch directory. Structure under each ``<eval_type>`` (e.g. ``translationEval``) mirrors ``data_collection/train/batch_<batch_id>/`` in :ref:`run.sh output layout <run-sh-output-layout>`: ``aligned/``, ``camera/``, ``compose_configs/``, ``data/``, ``logs/``, ``output/``. 
    * - ``datasets/eval/<eval_type>/``
      - Prepared eval datasets per type. Each ``<eval_type>`` has only a ``test/`` subdir; structure and file patterns mirror ``datasets/<dataset-name>/test/`` in :ref:`run.sh output layout <run-sh-output-layout>`. Produced by :ref:`prepare_eval_datasets.py <prepare-eval-datasets-py>`.
 
