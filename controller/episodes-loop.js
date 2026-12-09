@@ -163,6 +163,7 @@ const defaultEpisodeTypes = [
   "oneLooksAwayEval",
   "turnToLookEval",
   "turnToLookOppositeEval",
+  "coMovementEval",
 ];
 
 const isCustomEpisodeTypes =
