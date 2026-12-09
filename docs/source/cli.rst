@@ -11,7 +11,7 @@ This page describes the main command-line entry points for data collection: ``ru
 ``run.sh``
 ----------------------------------
 
-`[Source] <https://github.com/solaris-wm/solaris-engine/blob/dev/run.sh>`_
+`[Source] <https://github.com/solaris-wm/solaris-engine/blob/v2.0/run.sh>`_
 
 Runs the full training data collection pipeline. It works sequentially in batches. For each batch, it generates compose configs, starts Minecraft instances, collects episodes, and postprocesses them. When all batches are ready, it transforms, validates, and combines all of them into the final training dataset.
 
@@ -493,7 +493,7 @@ Camera state file format
 ``run_evals.sh``
 -----------------------------------------
 
-`[Source] <https://github.com/solaris-wm/solaris-engine/blob/dev/run_evals.sh>`_
+`[Source] <https://github.com/solaris-wm/solaris-engine/blob/v2.0/run_evals.sh>`_
 
 Runs evaluation data collection for several episode types. It works sequentially per episode type, where an episode type acts as a batch. Just as in :ref:`run.sh <run-sh>`, for each batch, it generates compose configs, starts Minecraft instances, collects episodes, and postprocesses them. When all batches are ready, it prepares each batch (episode type)into a separate evaluation dataset.
 
@@ -596,7 +596,7 @@ This section covers the postprocessing utilities that run as part of :ref:`run.s
 ``process_recordings.py``
 -------------------------
 
-`[Source] <https://github.com/solaris-wm/solaris-engine/blob/dev/postprocess/process_recordings.py>`_
+`[Source] <https://github.com/solaris-wm/solaris-engine/blob/v2.0/postprocess/process_recordings.py>`_
 
 Aligns raw Minecraft camera recordings with Mineflayer action episode files for a single bot, producing per-episode aligned camera videos. It can operate on a full directory of episodes or a single episode file. When an episode has a voxel stream next to its action file (collected with ``--record-voxels 1``), it also writes the frame‑aligned voxel cubes and camera poses; otherwise nothing extra is written.
 
@@ -652,7 +652,7 @@ Output layout
 ``detect_water_episodes_batch.py``
 -----------------------------------
 
-`[Source] <https://github.com/solaris-wm/solaris-engine/blob/dev/postprocess/detect_water_episodes_batch.py>`_
+`[Source] <https://github.com/solaris-wm/solaris-engine/blob/v2.0/postprocess/detect_water_episodes_batch.py>`_
 
 Batch detects water episodes by detecting the oxygen bar HUD element in video frames. Uses multiprocessing to process all video files in all batch directories under a base path. An episode is classified as a water episode if **any** of its per‑bot videos shows underwater indicators (oxygen bar). This generalises across the full ``--num-players`` count — the script discovers bot videos by filename pattern rather than enumerating Alpha/Bravo specifically. Outputs per‑batch JSON files and an aggregated water episodes list suitable for :ref:`filter_dataset.py <filter-dataset-py>`.
 
@@ -703,7 +703,7 @@ Output layout
 ``filter_dataset.py``
 ---------------------
 
-`[Source] <https://github.com/solaris-wm/solaris-engine/blob/dev/postprocess/filter_dataset.py>`_
+`[Source] <https://github.com/solaris-wm/solaris-engine/blob/v2.0/postprocess/filter_dataset.py>`_
 
 Filters a multiplayer dataset by moving selected episodes into a ``discarded/`` subdirectory. Expects a JSON list of episode keys (typically from :ref:`detect_water_episodes_batch.py <detect-water-episodes-batch-py>`) with ``batch_id``, ``episode_id``, and ``instance_id``. File names in the dataset directory must encode these fields, e.g. ``batch_0_000058_<Bot>_instance_001_episode_info.json``. Files for **all** bots that share an episode key are moved together.
 
@@ -741,7 +741,7 @@ Matching files are moved from ``<dataset_dir>/`` into ``<dataset_dir>/discarded/
 ``prepare_train_dataset.py``
 -----------------------------
 
-`[Source] <https://github.com/solaris-wm/solaris-engine/blob/dev/postprocess/prepare_train_dataset.py>`_
+`[Source] <https://github.com/solaris-wm/solaris-engine/blob/v2.0/postprocess/prepare_train_dataset.py>`_
 
 Validates and consolidates aligned camera videos and action JSONs into a single final dataset directory for training. It filters for episodes where every bot listed in ``--bots`` has consistent video/action pairs and enforces one‑to‑one alignment between frames and actions.
 
@@ -790,7 +790,7 @@ For those episodes, each bot's ``*_voxels.npz`` and ``*_camera_state.json`` are 
 ``split_train_test.py``
 -----------------------
 
-`[Source] <https://github.com/solaris-wm/solaris-engine/blob/dev/postprocess/split_train_test.py>`_
+`[Source] <https://github.com/solaris-wm/solaris-engine/blob/v2.0/postprocess/split_train_test.py>`_
 
 Splits a consolidated final dataset directory into train/test splits.
 
@@ -834,7 +834,7 @@ Creates ``<final_dir>/train/`` and ``<final_dir>/test/`` and moves entire episod
 ``prepare_eval_datasets.py``
 -----------------------------
 
-`[Source] <https://github.com/solaris-wm/solaris-engine/blob/dev/postprocess/prepare_eval_datasets.py>`_
+`[Source] <https://github.com/solaris-wm/solaris-engine/blob/v2.0/postprocess/prepare_eval_datasets.py>`_
 
 Prepares evaluation datasets from aligned eval episodes, mirroring the structure expected by Solaris model code. It filters, validates, and reshapes eval episodes into a unified directory layout.
 
@@ -867,7 +867,7 @@ Options
 ``annotate_video_batch.py``
 ---------------------------
 
-`[Source] <https://github.com/solaris-wm/solaris-engine/blob/dev/postprocess/annotate_video_batch.py>`_
+`[Source] <https://github.com/solaris-wm/solaris-engine/blob/v2.0/postprocess/annotate_video_batch.py>`_
 
 Batch annotates aligned camera videos with overlaid action information and vertically concatenates the per‑player views into a single debug video per episode. Player views are stacked alphabetically by bot name (e.g. Alpha on top, Bravo below it, Charlie below that, …) so the layout is deterministic regardless of ``--num-players``. It can run on a single videos directory or over multiple subdirectories and supports parallel processing.
 
@@ -925,7 +925,7 @@ With ``--voxel-cube`` or ``--voxel-pov`` it writes ``<episode>_<Bot>_voxel_cube.
 ``render_voxels.py``
 --------------------
 
-`[Source] <https://github.com/solaris-wm/solaris-engine/blob/dev/postprocess/render_voxels.py>`_
+`[Source] <https://github.com/solaris-wm/solaris-engine/blob/v2.0/postprocess/render_voxels.py>`_
 
 Renders the recorded voxel cubes of one episode next to its camera video, as a visual check that voxels, camera poses and video are aligned. It is optional: :ref:`run.sh <run-sh>` never calls it, and collection and dataset preparation work without it.
 
@@ -996,7 +996,7 @@ This section documents the Python tools that generate and orchestrate the Docker
 ``generate_compose.py``
 -----------------------
 
-`[Source] <https://github.com/solaris-wm/solaris-engine/blob/dev/generate_compose.py>`_
+`[Source] <https://github.com/solaris-wm/solaris-engine/blob/v2.0/generate_compose.py>`_
 
 Generates multiple Docker Compose files, each describing a full ``SolarisEngine`` instance (Minecraft server, controller bots, camera bots, spectators, and helper containers). It supports mixed flat/normal worlds, GPU‑backed camera rendering, configurable player counts via ``--num_players``, and a wide range of episode customization options.
 
@@ -1144,7 +1144,7 @@ Output layout
 ``orchestrate.py``
 ------------------
 
-`[Source] <https://github.com/solaris-wm/solaris-engine/blob/dev/orchestrate.py>`_
+`[Source] <https://github.com/solaris-wm/solaris-engine/blob/v2.0/orchestrate.py>`_
 
 Orchestrates one or more generated Docker Compose instances produced by :ref:`generate_compose.py <generate-compose-py>`. The script starts/stops them, captures logs, inspects status, and optionally runs postprocessing over their outputs.
 
