@@ -53,7 +53,7 @@ exec node controller/main.js \
   --teleport "${TELEPORT:-0}" \
   --teleport_radius "${TELEPORT_RADIUS:-5}" \
   --mc_version "${MC_VERSION:-1.21}" \
-  --viewer_rendering_disabled "${VIEWER_RENDERING_DISABLED:-0}" \
+  --viewer_rendering_disabled "${VIEWER_RENDERING_DISABLED:-1}" \
   --viewer_recording_interval "${VIEWER_RECORDING_INTERVAL:-50}" \
   --smoke_test "${SMOKE_TEST:-0}" \
   --world_type "${WORLD_TYPE:-flat}" \

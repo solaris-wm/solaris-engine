@@ -2,6 +2,7 @@ import argparse
 import array
 import fcntl
 import json
+import math
 import os
 import socket
 import sys
@@ -30,6 +31,8 @@ def process_frame_worker(frame_queue, output_path, viewer_rendering_disabled, ep
     first_render_time = None
     episode_start_epoch = None
     render_time_is_epoch = False
+    skipped_no_pose = 0
+    bad_pose_frames = []
 
     while True:
         try:
@@ -60,6 +63,32 @@ def process_frame_worker(frame_queue, output_path, viewer_rendering_disabled, ep
             pos["relativeTimeMs"] = relative_ms
             pos["epochTime"] = epoch_time
             pos["episode_id"] = episode_id
+
+            # The mineflayer fork starts lastSentYaw/lastSentPitch as null and
+            # sets them only on the bot's first look or the server's first
+            # position packet; the viewer forwards them as yaw/pitch. So a
+            # null pose is only possible before that. The controller starts
+            # the viewer after spawn and recording after a look, so this has
+            # not been observed in practice. Such frames carry no meaningful
+            # pose or action, so skip them on purpose rather than through the
+            # error handler below. This stays after first_render_time is set,
+            # so timing remains anchored to the real first frame.
+            yaw, pitch = pos.get("yaw"), pos.get("pitch")
+            if (yaw is None or pitch is None) and not action_data:
+                skipped_no_pose += 1
+                continue
+
+            # Once set, the fork never resets the pose to null, so a null (or
+            # non-finite) yaw/pitch after the first kept frame is not
+            # pre-spawn: JSON.stringify turns NaN/Infinity into null. Drop the
+            # frame so no bad pose reaches the data, and warn about it below.
+            if (
+                yaw is None
+                or pitch is None
+                or not (math.isfinite(yaw) and math.isfinite(pitch))
+            ):
+                bad_pose_frames.append(img_count)
+                continue
 
             pos["x"] = round(pos["x"], 3)
             pos["y"] = round(pos["y"], 3)
@@ -102,6 +131,16 @@ def process_frame_worker(frame_queue, output_path, viewer_rendering_disabled, ep
                     f"  Image shape: {img.shape if hasattr(img, 'shape') else 'no shape'}"
                 )
             continue
+
+    if skipped_no_pose:
+        print(f"[act_recorder] skipped {skipped_no_pose} pre-spawn frame(s) with no pose yet")
+    if bad_pose_frames:
+        print(
+            f"[act_recorder] WARNING: dropped {len(bad_pose_frames)} frame(s) with a null "
+            f"or non-finite yaw/pitch after recording had started (frames "
+            f"{bad_pose_frames[0]}..{bad_pose_frames[-1]}). Not pre-spawn: the viewer "
+            f"likely sent NaN/Infinity, which JSON.stringify turns into null."
+        )
 
     # Calculate real FPS and cap at 20
     print("Total frames processed:", len(action_data))
@@ -186,8 +225,9 @@ argparser.add_argument(
     "--viewer_rendering_disabled",
     type=int,
     choices=[0, 1],
-    default=0,
-    help="Disable rendering in the viewer (0 = enabled, 1 = disabled)",
+    default=1,
+    help="Disable rendering in the viewer (0 = enabled, 1 = disabled; default 1, "
+    "since prismarine viewer rendering is not supported)",
 )
 
 argparser.add_argument("--output_path", type=str, required=True, help="output path")
