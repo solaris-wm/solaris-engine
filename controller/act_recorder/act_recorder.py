@@ -62,12 +62,15 @@ def process_frame_worker(frame_queue, output_path, viewer_rendering_disabled, ep
             pos["epochTime"] = epoch_time
             pos["episode_id"] = episode_id
 
-            # Before spawn, the bot has no camera pose yet: the mineflayer fork
-            # starts lastSentYaw/lastSentPitch as null and the viewer forwards
-            # them. Such frames (at most the first tick or two of an episode)
-            # carry no meaningful pose or action, so skip them on purpose.
-            # This stays after first_render_time is set, so timing remains
-            # anchored to the real first frame.
+            # The mineflayer fork starts lastSentYaw/lastSentPitch as null and
+            # sets them only on the bot's first look or the server's first
+            # position packet; the viewer forwards them as yaw/pitch. So a
+            # null pose is only possible before that. The controller starts
+            # the viewer after spawn and recording after a look, so this has
+            # not been observed in practice. Such frames carry no meaningful
+            # pose or action, so skip them on purpose rather than through the
+            # error handler below. This stays after first_render_time is set,
+            # so timing remains anchored to the real first frame.
             if pos.get("yaw") is None or pos.get("pitch") is None:
                 skipped_no_pose += 1
                 continue
