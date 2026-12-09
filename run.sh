@@ -94,7 +94,7 @@ while [[ $# -gt 0 ]]; do
       echo "  --dataset-name NAME    Dataset name (default: multiplayer)"
       echo "  --filter-water-episodes true|false  Filter water episodes (default: true)"
       echo "  --disable-advancements true|false   Disable advancement pop-ups via spigot.yml (default: true). When true, the controller bootstrap wait is overridden to 0 since popups cannot appear."
-      echo "  --encoder ENCODER      Video encoder for camera recording and postprocess: auto, libx264, or h264_nvenc (default: auto). auto probes NVENC in the camera container and falls back to libx264 (postprocess uses libx264); libx264/h264_nvenc force both stages."
+      echo "  --encoder ENCODER      Video encoder for camera recording and postprocess: auto, libx264, or h264_nvenc (default: auto). auto probes NVENC in the camera container and falls back to libx264, and postprocess reuses each recording's encoder and quality; libx264/h264_nvenc force both stages."
       echo "  --postprocess-workers N  Parallel postprocess workers (default: 8, max 8 for h264_nvenc)"
       echo "  --smoke-test 0|1       Run one episode per eligible type, alphabetical (default: 0). --num-episodes is ignored in smoke mode."
       echo "  --record-voxels 0|1    Record an agent-centred voxel grid per episode (default: 0)"
@@ -128,7 +128,8 @@ if [[ "$ENCODER" == "h264_nvenc" ]] && [[ "$POSTPROCESS_WORKERS" -gt 8 ]]; then
 fi
 
 # With --encoder auto, no encoder flags are passed: the camera container probes
-# NVENC and falls back to libx264, and postprocess uses its libx264 default.
+# NVENC and falls back to libx264, and postprocess (orchestrate.py --encoder auto)
+# reuses each recording's encoder and quality.
 ENCODER_ARGS=()
 POSTPROCESS_ENCODER_ARGS=()
 if [[ "$ENCODER" != "auto" ]]; then

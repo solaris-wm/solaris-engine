@@ -28,13 +28,14 @@ on machines without them.
 """
 import argparse
 import json
-import subprocess
 import types
 import zlib
 from pathlib import Path
 
 import cv2
 import numpy as np
+
+from video_encoding import DEFAULT_QUALITY, H264Writer
 
 # ---------------------------------------------------------------------------
 # Colour table
@@ -208,22 +209,6 @@ def _frustum_corners(state, origin, eye_height, far):
 # ---------------------------------------------------------------------------
 # Video IO
 # ---------------------------------------------------------------------------
-def _start_ffmpeg(out_path, width, height, fps):
-    """Pipe raw BGR frames to ffmpeg, encoding H.264/yuv420p (broadly playable)."""
-    cmd = [
-        "ffmpeg", "-y", "-nostats", "-loglevel", "error",
-        "-f", "rawvideo", "-pix_fmt", "bgr24",
-        "-s", f"{width}x{height}", "-r", str(fps),
-        "-i", "pipe:0",
-        "-c:v", "libx264", "-pix_fmt", "yuv420p",
-        "-crf", "20", "-preset", "veryfast", "-movflags", "+faststart",
-        str(out_path),
-    ]
-    return subprocess.Popen(
-        cmd, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE
-    )
-
-
 def _read_video(path):
     cap = cv2.VideoCapture(str(path))
     frames = []
@@ -559,7 +544,7 @@ def main():
         jobs.append((IsometricRenderer((height, height), names),  # square god-view panel
                      out_for("cube")))
 
-    procs = [None] * len(jobs)
+    writers = [None] * len(jobs)
     for t in indices:
         state = camera_states[t] if camera_states is not None else None
         for i, (renderer, out_path) in enumerate(jobs):
@@ -570,18 +555,19 @@ def main():
                 combo, f"t={t}", (8, 26), cv2.FONT_HERSHEY_SIMPLEX, 0.7,
                 (255, 255, 255), 2, cv2.LINE_AA,
             )
-            if procs[i] is None:
-                procs[i] = _start_ffmpeg(out_path, combo.shape[1], combo.shape[0], args.fps)
-            procs[i].stdin.write(combo.tobytes())
+            if writers[i] is None:
+                # Shared H.264 writer (video_encoding.py): libx264 at the default quality.
+                writers[i] = H264Writer(out_path, args.fps, encoder="libx264",
+                                        quality=DEFAULT_QUALITY)
+            writers[i].write(combo)
 
-    for (_, out_path), proc in zip(jobs, procs):
-        if proc is None:
+    for (_, out_path), writer in zip(jobs, writers):
+        if writer is None:
             continue
-        proc.stdin.close()
-        err = proc.stderr.read()  # py3.10: communicate() after stdin.close() flushes a closed file
-        proc.wait()
-        if proc.returncode != 0:
-            raise SystemExit("ffmpeg failed:\n" + err.decode("utf-8", "replace")[-1500:])
+        try:
+            writer.close()
+        except RuntimeError as exc:
+            raise SystemExit(f"ffmpeg failed:\n{exc}")
         print(f"[render-voxels] wrote {out_path} ({len(indices)} frames sampled from {count})")
 
 

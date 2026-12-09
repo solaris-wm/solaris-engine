@@ -64,10 +64,10 @@ Options
      - Disable Minecraft advancement pop-ups server-wide via ``spigot.yml``. When ``true``, the controller bootstrap-popup wait is overridden to ``0`` since popups cannot appear.
    * - ``--encoder ENCODER``
      - ``auto``
-     - Video encoder used for camera recording and postprocessing: ``auto``, ``libx264`` (CPU), or ``h264_nvenc`` (NVIDIA NVENC). With ``auto``, the camera container probes NVENC with a one-frame test encode and falls back to ``libx264`` on GPUs without NVENC silicon (e.g. A100/H100), and postprocessing uses ``libx264``. Passing ``libx264`` or ``h264_nvenc`` forces that encoder for both stages.
+     - Video encoder used for camera recording and postprocessing: ``auto``, ``libx264`` (CPU), or ``h264_nvenc`` (NVIDIA NVENC). With ``auto``, the camera container probes NVENC with a one-frame test encode and falls back to ``libx264`` on GPUs without NVENC silicon (e.g. A100/H100), and postprocessing reuses each recording's encoder and quality. Passing ``libx264`` or ``h264_nvenc`` forces that encoder for both stages.
    * - ``--postprocess-workers N``
      - ``8``
-     - Number of parallel postprocess workers. Capped at ``8`` when ``--encoder h264_nvenc`` is selected, since NVENC supports at most 8 concurrent encoding sessions per GPU.
+     - Number of parallel postprocess workers. Capped at ``8`` when postprocessing encodes with ``h264_nvenc`` (forced, or chosen by ``auto`` from the recordings), since NVENC supports at most 8 concurrent encoding sessions per GPU.
    * - ``--smoke-test 0|1``
      - ``0``
      - When ``1``, run one episode per eligible episode type in alphabetical order. ``--num-episodes`` is ignored. Useful for catching regressions across the full episode catalog quickly.
@@ -626,9 +626,12 @@ Options
    * - ``--bot NAME``
      - (required)
      - Which bot to process. Pass a single capitalized NATO phonetic name (e.g. ``Alpha``, ``Bravo``, ``Charlie``, …). Run the script once per bot to align all players in an N‑player run.
-   * - ``--encoder {libx264,h264_nvenc}``
-     - ``libx264``
-     - ffmpeg encoder used to write aligned videos.
+   * - ``--encoder {auto,libx264,h264_nvenc}``
+     - ``auto``
+     - H.264 encoder used to write aligned videos. ``auto`` reuses the encoder the camera recorded with (``video_encoder`` in the camera metadata; ``libx264`` for older recordings) and falls back to ``libx264`` when NVENC is unavailable. Quality always follows the recording (``video_quality`` in the camera metadata; ``20`` for older recordings).
+   * - ``--check-encoder``
+     - ``False``
+     - Only verify that ffmpeg can encode with ``--encoder`` (not ``auto``), print the ffmpeg in use, and exit. The episode options are then not required.
    * - ``--output-dir PATH``
      - ``./aligned/<bot>``
      - Base directory for aligned videos and metadata.
@@ -1078,6 +1081,9 @@ Options
    * - ``--disable_nvenc {0,1}``
      - ``0``
      - Force CPU (``libx264``) video encoding in camera containers, skipping the NVENC probe. Equivalent to ``--camera_encoder libx264``.
+   * - ``--video_quality 1-51``
+     - ``20``
+     - Camera recording quality, passed to the cameras and ``act_recorder`` containers as ``VIDEO_QUALITY``: libx264 CRF or h264_nvenc CQ (lower is better quality and larger files). The same number gives matching quality on both encoders. Postprocessing reuses the recording's encoder and quality.
    * - ``--num_episodes N``
      - ``5``
      - Number of episodes to run per instance.
@@ -1195,9 +1201,9 @@ Options
    * - ``--num-players N``
      - ``2``
      - Number of player bots per instance. Must match the value used when generating the compose files via :ref:`generate_compose.py <generate-compose-py>`. Drives service naming (``controller_<bot>_instance_<id>``, ``camera_<bot>_instance_<id>``, ``act_recorder_<bot>_instance_<id>``) and bot detection during postprocessing.
-   * - ``--encoder {libx264,h264_nvenc}``
-     - ``libx264``
-     - Video encoder used during the ``postprocess`` command. Capped at 8 concurrent NVENC sessions per GPU when ``h264_nvenc`` is selected.
+   * - ``--encoder {auto,libx264,h264_nvenc}``
+     - ``auto``
+     - Video encoder used during the ``postprocess`` command. ``auto`` reuses the encoder each camera recorded with (``libx264`` for older recordings) and falls back to ``libx264`` if NVENC is unavailable on this machine. Quality always follows the recording. Workers are capped at 8 (concurrent NVENC sessions per GPU) whenever ``h264_nvenc`` is used.
 
 Behavior summary
 ~~~~~~~~~~~~~~~~
