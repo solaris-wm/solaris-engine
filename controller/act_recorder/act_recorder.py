@@ -225,8 +225,9 @@ argparser.add_argument(
     "--viewer_rendering_disabled",
     type=int,
     choices=[0, 1],
-    default=0,
-    help="Disable rendering in the viewer (0 = enabled, 1 = disabled)",
+    default=1,
+    help="Disable rendering in the viewer (0 = enabled, 1 = disabled; default 1, "
+    "since prismarine viewer rendering is not supported)",
 )
 
 argparser.add_argument("--output_path", type=str, required=True, help="output path")
