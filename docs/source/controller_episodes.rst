@@ -233,19 +233,6 @@ Below are the 8 eval episode types and what they do. All of them are 2-player on
   - Movement: 6–9 blocks.
   - Minimum episode ticks: 300.
 
-:js:class:`bothLookAwayEval <episode-handlers.eval.both-look-away-eval-episode.BothLookAwayEvalEpisode>`
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-
-- **What**: Both bots look at each other, then both look away by the same random
-  direction/offset so that they disappear from view of each other.
-- **Notable parameters**:
-
-  - Spawn distance: 10–12 blocks.
-  - Look-away duration: 1s.
-  - Look-away offset: 90° ± 22.5° (left or right).
-  - Iterations per episode: 1.
-  - Minimum episode ticks: 300.
-
 :js:class:`oneLooksAwayEval <episode-handlers.eval.one-looks-away-eval-episode.OneLooksAwayEvalEpisode>`
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
@@ -255,17 +242,6 @@ Below are the 8 eval episode types and what they do. All of them are 2-player on
   - Spawn distance: 10–12 blocks.
   - Look-away duration: 1s.
   - Look-away offset: 90° ± 22.5°.
-  - Minimum episode ticks: 300.
-
-:js:class:`rotationEval <episode-handlers.eval.rotation-eval-episode.RotationEvalEpisode>`
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-
-- **What**: One bot rotates yaw by a fixed angle while the other stays.
-- **Notable parameters**:
-
-  - Spawn distance: 10–12 blocks.
-  - Rotation angles: +40°, -40°, 180°.
-  - Camera speed: 30°/s.
   - Minimum episode ticks: 300.
 
 :js:class:`turnToLookEval <episode-handlers.eval.turn-to-look-eval-episode.TurnToLookEvalEpisode>`

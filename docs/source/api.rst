@@ -157,11 +157,6 @@ Training episodes
 Eval episodes
 ^^^^^^^^^^^^^
 
-.. _api-episode-bothLookAwayEval:
-
-.. js:autoclass:: episode-handlers/eval/both-look-away-eval-episode.BothLookAwayEvalEpisode
-   :members:
-
 .. _api-episode-coMovementEval:
 
 .. js:autoclass:: episode-handlers/eval/co-movement-eval-episode.CoMovementEvalEpisode
@@ -170,11 +165,6 @@ Eval episodes
 .. _api-episode-oneLooksAwayEval:
 
 .. js:autoclass:: episode-handlers/eval/one-looks-away-eval-episode.OneLooksAwayEvalEpisode
-   :members:
-
-.. _api-episode-rotationEval:
-
-.. js:autoclass:: episode-handlers/eval/rotation-eval-episode.RotationEvalEpisode
    :members:
 
 .. _api-episode-structureEval:
