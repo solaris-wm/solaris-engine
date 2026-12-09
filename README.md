@@ -9,7 +9,7 @@
 > git clone --branch v1.0 https://github.com/solaris-wm/solaris-engine.git
 > ```
 >
-> The [documentation website](https://solaris-wm.github.io/solaris-engine/index.html) shows the latest release. For the v1 documentation, read the files in [`docs/source`](https://github.com/solaris-wm/solaris-engine/tree/v1.0/docs/source).
+> The [documentation website](https://solaris-wm.github.io/solaris-engine/index.html) shows the latest release. For v1, read the [v1 documentation](https://solaris-wm.github.io/solaris-engine/v1/).
 
 ![SolarisEngine dataset collage](docs/source/_static/dataset-collage.gif)
 

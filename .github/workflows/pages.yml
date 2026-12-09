@@ -27,6 +27,16 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      # The site root has the docs of the pushed branch (the latest version).
+      # /v1/ has the docs of the v1.0 tag. sphinx-js parses the JS sources, so the
+      # v1 build needs the full v1.0 tree. A move of the v1.0 tag does not start
+      # this workflow: after you move the tag, run it again with workflow_dispatch.
+      - name: Checkout v1.0 tag
+        uses: actions/checkout@v4
+        with:
+          ref: v1.0
+          path: v1src
+
       - name: Set up Miniconda
         uses: conda-incubator/setup-miniconda@v3
         with:
@@ -49,11 +59,23 @@ jobs:
         run: |
           cd docs
           npm install
+          cd ../v1src/docs
+          npm install
 
       - name: Build documentation
+        env:
+          DOCS_ANNOUNCEMENT: 'For v1 (arXiv v1/v2), <a href="/solaris-engine/v1/">read the v1 documentation</a>.'
         run: |
           cd docs
           make html
+
+      - name: Build v1 documentation into /v1/
+        env:
+          DOCS_ANNOUNCEMENT: 'You are reading the v1 documentation (arXiv v1/v2). <a href="/solaris-engine/">Read the latest documentation</a>.'
+        run: |
+          cd v1src/docs
+          make html
+          cp -r build/html "$GITHUB_WORKSPACE/docs/build/html/v1"
 
       - name: Setup Pages
         uses: actions/configure-pages@v4
