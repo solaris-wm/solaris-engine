@@ -2,6 +2,7 @@ import argparse
 import array
 import fcntl
 import json
+import math
 import os
 import socket
 import sys
@@ -31,6 +32,7 @@ def process_frame_worker(frame_queue, output_path, viewer_rendering_disabled, ep
     episode_start_epoch = None
     render_time_is_epoch = False
     skipped_no_pose = 0
+    bad_pose_frames = []
 
     while True:
         try:
@@ -71,8 +73,21 @@ def process_frame_worker(frame_queue, output_path, viewer_rendering_disabled, ep
             # pose or action, so skip them on purpose rather than through the
             # error handler below. This stays after first_render_time is set,
             # so timing remains anchored to the real first frame.
-            if pos.get("yaw") is None or pos.get("pitch") is None:
+            yaw, pitch = pos.get("yaw"), pos.get("pitch")
+            if (yaw is None or pitch is None) and not action_data:
                 skipped_no_pose += 1
+                continue
+
+            # Once set, the fork never resets the pose to null, so a null (or
+            # non-finite) yaw/pitch after the first kept frame is not
+            # pre-spawn: JSON.stringify turns NaN/Infinity into null. Drop the
+            # frame so no bad pose reaches the data, and warn about it below.
+            if (
+                yaw is None
+                or pitch is None
+                or not (math.isfinite(yaw) and math.isfinite(pitch))
+            ):
+                bad_pose_frames.append(img_count)
                 continue
 
             pos["x"] = round(pos["x"], 3)
@@ -119,6 +134,13 @@ def process_frame_worker(frame_queue, output_path, viewer_rendering_disabled, ep
 
     if skipped_no_pose:
         print(f"[act_recorder] skipped {skipped_no_pose} pre-spawn frame(s) with no pose yet")
+    if bad_pose_frames:
+        print(
+            f"[act_recorder] WARNING: dropped {len(bad_pose_frames)} frame(s) with a null "
+            f"or non-finite yaw/pitch after recording had started (frames "
+            f"{bad_pose_frames[0]}..{bad_pose_frames[-1]}). Not pre-spawn: the viewer "
+            f"likely sent NaN/Infinity, which JSON.stringify turns into null."
+        )
 
     # Calculate real FPS and cap at 20
     print("Total frames processed:", len(action_data))
