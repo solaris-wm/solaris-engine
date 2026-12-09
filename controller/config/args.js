@@ -35,7 +35,7 @@ function parseArgs() {
       camera_ready_check_interval: 2000, // milliseconds
       rcon_password: "research",
       teleport: 1,
-      viewer_rendering_disabled: 0,
+      viewer_rendering_disabled: 1, // prismarine viewer rendering is not supported
       viewer_recording_interval: 50,
       smoke_test: 0,
       world_type: "flat",
