@@ -517,9 +517,6 @@ Options
    * - ``--output-dir DIR``
      - ``output``
      - Base data directory for outputs
-   * - ``--num-players N``
-     - ``2``
-     - Number of player bots per instance. All eval episode types are 2-player only, so leave this at ``2``.
    * - ``-h``, ``--help``
      -
      - Show usage and exit
