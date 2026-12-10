@@ -823,7 +823,7 @@ def process_actions(
         with output_meta.open("w", encoding="utf-8") as fh:
             json.dump(metadata, fh)
 
-        # Carry voxels (W) and camera state (C) when the episode recorded voxels.
+        # Carry voxels and camera state when the episode recorded voxels.
         try:
             voxel_summary = write_voxel_and_camera_state(
                 actions_path, len(metadata["frame_mapping"]), config.output_dir
@@ -882,7 +882,7 @@ def process_single_episode(
         with output_meta.open("w", encoding="utf-8") as fh:
             json.dump(metadata, fh)
 
-        # Carry voxels (W) and camera state (C) when the episode recorded voxels.
+        # Carry voxels and camera state when the episode recorded voxels.
         try:
             voxel_summary = write_voxel_and_camera_state(
                 episode_path, len(metadata["frame_mapping"]), config.output_dir
