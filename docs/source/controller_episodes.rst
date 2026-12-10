@@ -209,7 +209,7 @@ Below are the 14 base training episode types, three N-player variants and two si
 Eval
 ----
 
-Below are the 8 eval episode types and what they do. All of them are 2-player only.
+Below are the 6 eval episode types and what they do. All of them are 2-player only.
 
 :js:class:`structureEval <episode-handlers.eval.structure-eval-episode.StructureEvalEpisode>`
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
