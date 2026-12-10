@@ -8,7 +8,7 @@ NUM_FLAT_WORLD=1
 NUM_NORMAL_WORLD=1
 NUM_EPISODES=2
 NUM_PLAYERS=2
-DATASET_NAME="multiplayer"
+DATASET_NAME="duet"
 FILTER_WATER_EPISODES=true
 PLAYERS=(alpha bravo charlie delta echo foxtrot golf hotel india juliett kilo lima mike november oscar papa quebec romeo sierra tango uniform victor whiskey xray yankee zulu)
 # Disable Advancements tracking and popups via spigot.yml
@@ -91,7 +91,7 @@ while [[ $# -gt 0 ]]; do
       echo "  --num-normal-world N   Number of normal worlds per batch (default: 1)"
       echo "  --num-episodes N       Number of episodes (default: 2)"
       echo "  --num-players N        Players per instance (default: 2)"
-      echo "  --dataset-name NAME    Dataset name (default: multiplayer)"
+      echo "  --dataset-name NAME    Dataset name (default: duet)"
       echo "  --filter-water-episodes true|false  Filter water episodes (default: true)"
       echo "  --disable-advancements true|false   Disable advancement pop-ups via spigot.yml (default: true). When true, the controller bootstrap wait is overridden to 0 since popups cannot appear."
       echo "  --encoder ENCODER      Video encoder for camera recording and postprocess: auto, libx264, or h264_nvenc (default: auto). auto probes NVENC in the camera container and falls back to libx264, and postprocess reuses each recording's encoder and quality; libx264/h264_nvenc force both stages."
