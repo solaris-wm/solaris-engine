@@ -126,8 +126,6 @@ def draw_absolute_pose_widget(frame_bgr, x, y, z, yaw, pitch):
     yaw and pitch are expected in mineflayer-internal radians. Display
     converts to Notchian (Minecraft) convention:
     yaw_notch = pi - yaw_internal, pitch_notch = -pitch_internal.
-    Mirrors the model-side widget in layout/style; adapted from 6D to 5D
-    input (yaw angle used directly instead of cos/sin encoding).
     """
     for v in (x, y, z, yaw, pitch):
         if not np.isfinite(v):
