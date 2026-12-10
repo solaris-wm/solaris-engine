@@ -104,6 +104,8 @@ The controller is responsible for action recording of the playing bot. It saves 
      - Player selects hotbar slot 9.
 
 
+Optionally (``run.sh --record-voxels 1``), the controller also records the blocks around its player: 20 times per second it saves a ``48×48×48`` cube of block states centred on the player, read from the bot's own copy of the world. Together with the camera pose this gives a ground‑truth 3D state of the scene for every frame. See :ref:`Voxel file format <voxel-file-format>`.
+
 
 .. _camera:
 
@@ -112,7 +114,7 @@ Camera
 
 The Camera Bot is the official Minecraft Java Client that runs headlessly on an ``Xvfb`` virtual display. We enable GPU-accelerated graphics via ``vglrun -d "egl"``. It connects to the server and pairs up with the corresponding Controller Bot of that player, 
 so that these two processes are logically a single player. Through the :ref:`Minecraft Server Plugin <minecraft-server-plugin>`, the camera bot, at all times, shares the first person perspective of its controller bot. 
-The Camera Bot captures graphics using ``ffmpeg`` with the ``-f x11grab`` option, which grabs the X11 virtual display. It encodes H.264 with NVENC (``h264_nvenc``) when the GPU has an NVENC encoder, verified by a one-frame test encode at startup, and otherwise falls back to CPU encoding (``libx264``). Quality is a single setting, ``generate_compose.py --video_quality`` (default ``20``, between x264's "visually lossless" CRF 18 and its default CRF 23), used as libx264's CRF or NVENC's CQ; the same number gives matching quality on both (within 0.3 dB PSNR; NVENC needs about 15% more bits). Lower is better quality and larger files. Postprocessing must re-encode each episode (episode cuts, duplicated and skipped frames, a constant-FPS timeline), and by default (``orchestrate.py postprocess --encoder auto``) it reuses the recording's encoder and quality, so episode videos are never encoded at higher quality than their source recording. ``SolarisEngine`` aligns the video and actions together in postprocessing to form a final episode. Both the controller (actions) and camera (video) bots record at ``20`` FPS. We save videos at ``1280×720``, though this is flexible.
+The Camera Bot captures graphics using ``ffmpeg`` with the ``-f x11grab`` option, which grabs the X11 virtual display. It encodes H.264. The encoder is selectable via the ``CAMERA_ENCODER`` environment variable (``h264_nvenc`` for NVIDIA GPU or ``libx264`` for CPU; set by ``generate_compose.py --camera_encoder``). If unset, the camera uses NVENC (``h264_nvenc``) when the GPU has an NVENC encoder, verified by a one-frame test encode at startup, and otherwise falls back to CPU encoding (``libx264``), e.g. on A100/H100. ``DISABLE_NVENC=1`` skips the probe and forces CPU encoding. Quality is a single setting, ``generate_compose.py --video_quality`` (default ``20``, between x264's "visually lossless" CRF 18 and its default CRF 23), used as libx264's CRF or NVENC's CQ; the same number gives matching quality on both (within 0.3 dB PSNR; NVENC needs about 15% more bits). Lower is better quality and larger files. Postprocessing must re-encode each episode (episode cuts, duplicated and skipped frames, a constant-FPS timeline), and by default (``orchestrate.py postprocess --encoder auto``) it reuses the recording's encoder and quality, so episode videos are never encoded at higher quality than their source recording. ``orchestrate.py postprocess --encoder libx264|h264_nvenc`` forces the postprocess encoder, and ``run.sh --encoder libx264|h264_nvenc`` forces both stages at once. ``SolarisEngine`` aligns the video and actions together in postprocessing to form a final episode. Both the controller (actions) and camera (video) bots record at ``20`` FPS. We save videos at ``1280×720``, though this is flexible.
 
 .. _minecraft-server-plugin:
 
@@ -126,8 +128,7 @@ Minecraft Server Plugin
 Spectator Bot
 -------------
 
-The spectator bot is another Mineflayer bot (making it a total of 3 bots constituting a single logical player). It always stays in the Spectate mode and just follows its controller bot. 
-It always stays in the Spectate mode and follows its controller bot. This extra bot only exists to observe both the controller and the camera at once and is used internally by the plugin to synchronize block-breaking animations.
+Each player is realised as a triple of Mineflayer bots: a controller, a camera, and a spectator. The spectator stays in Spectate mode and follows its controller bot at all times. It exists solely to observe the controller and the camera simultaneously, and is used internally by the plugin to synchronize block-breaking animations across the controller/camera pair.
 
 .. _postprocessing:
 
@@ -142,21 +143,25 @@ tell ``ffmpeg`` to write absolute timestamps during recording via ``-use_wallclo
 An episode always consists of ``N`` actions and ``N`` observations. The observation at index ``t`` corresponds to the frame recorded at a wall-clock time at or after the action at index ``t``, 
 ensuring correct causality (observations come after actions).
 
+When voxels were recorded, the same script assigns to every aligned frame the voxel cube captured nearest in time to its action, and writes the camera pose (position, rotation, field of view) for every frame.
+
 
 .. _datasets-preparation:
 
 Datasets Preparation
 --------------------
 
-As a last step, the engine transforms the collected data into the training and evaluation dataset formats `Solaris <https://github.com/solaris-wm/solaris>`_ model code expects. Although the final format of training and eval datasets is the same, the procedure of obtaining them differs depending on the dataset type.
+As a last step, the engine transforms the collected data into the training and evaluation dataset formats `Solaris <https://github.com/solaris-wm/solaris/tree/v2.0>`_ model code expects. Although the final format of training and eval datasets is the same, the procedure of obtaining them differs depending on the dataset type.
 
 Training
 ~~~~~~~~
 
 
-The :ref:`prepare_train_dataset.py <prepare-train-dataset-py>` script validates and transforms the output of ``SolarisEngine``  to the final dataset format, and :ref:`split_train_test.py <split-train-test-py>` splits the dataset folder into ``train/`` and ``test/`` subfolders. The two optional scripts :ref:`detect_water_episodes_batch.py <detect-water-episodes-batch-py>` and :ref:`filter_dataset.py <filter-dataset-py>` detect episodes 
-where either Alpha or Bravo is underwater by analyzing the oxygen bar HUD and excluding them from the train dataset. Lastly, the optional script :ref:`annotate_video_batch.py <annotate-video-batch-py>` stitches the videos of all players into one and overlays them with visualized actions. 
+The :ref:`prepare_train_dataset.py <prepare-train-dataset-py>` script validates and transforms the output of ``SolarisEngine``  to the final dataset format, and :ref:`split_train_test.py <split-train-test-py>` splits the dataset folder into ``train/`` and ``test/`` subfolders. The two optional scripts :ref:`detect_water_episodes_batch.py <detect-water-episodes-batch-py>` and :ref:`filter_dataset.py <filter-dataset-py>` detect episodes
+where any player is underwater by analyzing the oxygen bar HUD and excluding them from the train dataset. Lastly, the optional script :ref:`annotate_video_batch.py <annotate-video-batch-py>` stitches the videos of all players into one and overlays them with visualized actions.
 It's a helpful debug tool to see how well all bots behave in an episode and that their actions are properly aligned with the observations.
+
+If voxels were recorded, ``prepare_train_dataset.py`` copies each episode's voxel and camera pose files into the dataset next to its video and actions. The optional :ref:`render_voxels.py <render-voxels-py>` renders the voxels next to the camera video to check that the two line up.
 
 Eval
 ~~~~
@@ -168,9 +173,9 @@ The :ref:`prepare_eval_datasets.py <prepare-eval-datasets-py>` script validates 
 Docker
 ------
 
-``SolarisEngine`` uses Docker and Docker Compose to manage its components. The controller bot, camera bot, spectator bot, and Minecraft server are separate Docker containers. 
-The controller bot has the additional ``act_recorder`` Python process for writing actions to disk that runs in a separate Docker container. 
-All in all, for two players, it's ``2 * 4 + 1 = 9`` long running Docker containers total. They are bundled in Docker Compose, forming an instance, which allows them to run in isolation. 
+``SolarisEngine`` uses Docker and Docker Compose to manage its components. The controller bot, camera bot, spectator bot, and Minecraft server are separate Docker containers.
+The controller bot has the additional ``act_recorder`` Python process for writing actions to disk that runs in a separate Docker container.
+For ``N`` players, that comes out to ``N * 4 + 1`` long-running Docker containers per instance (one controller, camera, spectator, and ``act_recorder`` per player, plus a single Minecraft server). They are bundled in Docker Compose, forming an instance, which allows them to run in isolation.
 A Docker Compose instance also has two additional procedural Docker containers, ``plugin_starter`` and ``prep_data``, 
 that run at startup to set up the Minecraft server and the server-side plugin.
 
@@ -183,7 +188,7 @@ It does its rendering on the GPU and requires the host machine to have one to en
 The controller bot, spectator bot, and ``act_recording`` Docker containers all share the ``solaris-engine-base`` Docker image that has both Node and Python environments set up. 
 The Minecraft server uses the publicly available ``itzg/minecraft-server`` Docker image.
 
-All postprocessing happens on the host inside the conda environment created by `env.yaml <https://github.com/solaris-wm/solaris-engine/blob/dev/env.yaml>`_ file.
+All postprocessing happens on the host inside the conda environment created by `env.yaml <https://github.com/solaris-wm/solaris-engine/blob/v2.0/env.yaml>`_ file.
 
 Third-party Dependencies
 ------------------------

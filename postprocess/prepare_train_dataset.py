@@ -12,6 +12,8 @@ from typing import Dict, List, Optional, Set
 
 import cv2
 
+from process_recordings import voxel_timestep_count
+
 EPISODE_RE = re.compile(r"\d{8}_\d{6}_(?P<episode>\d{6})(?:_|\.|$)")
 TIMESTAMP_PREFIX_RE = re.compile(r"^\d{8}_\d{6}_")
 INSTANCE_RE = re.compile(r"instance_(?P<instance>\d{3})(?:_|\.|$)")
@@ -62,35 +64,35 @@ def strip_timestamp_prefix(name: str) -> str:
     return TIMESTAMP_PREFIX_RE.sub("", name, count=1)
 
 
-def verify_video_paths(paths: List[Path], bot1_name: str, bot2_name: str) -> bool:
-    """Return True if the two video paths correspond to different bots.
+def verify_video_paths(paths: List[Path], bots: List[str]) -> bool:
+    """Return True if the video paths correspond to N distinct bots.
 
-    The rule is: if one path contains bot1_name, the other must contain bot2_name,
-    and vice versa. Assumes exactly two paths are provided.
+    For each bot in bots, exactly one path must contain the bot name.
+    Assumes exactly len(bots) paths are provided.
     """
-    if len(paths) != 2:
-        print(f"Video paths not equal to 2: {paths}", file=sys.stderr)
+    if len(paths) != len(bots):
+        print(f"Video paths not equal to {len(bots)}: {paths}", file=sys.stderr)
         return False
-    a = str(paths[0])
-    b = str(paths[1])
-    result = (bot1_name in a and bot2_name in b) or (bot2_name in a and bot1_name in b)
-    if not result:
-        print(
-            f"Video paths not corresponding to different bots: {a} and {b}: {paths}",
-            file=sys.stderr,
-        )
-    return result
+    for bot in bots:
+        matches = [p for p in paths if bot in str(p)]
+        if len(matches) != 1:
+            print(
+                f"Video paths not corresponding to distinct bots: {paths}",
+                file=sys.stderr,
+            )
+            return False
+    return True
 
 
-def verify_json_paths(paths: List[Path], bot1_name: str, bot2_name: str) -> bool:
+def verify_json_paths(paths: List[Path], bots: List[str]) -> bool:
     """Return True if JSON paths contain two files per bot with correct suffix pairing.
 
-    For each of bot1_name and bot2_name, there must be exactly two JSON files:
+    For each bot in bots, there must be exactly two JSON files:
     - one ending with "_episode_info.json"
     - one not ending with "_episode_info.json"
     """
-    if len(paths) != 4:
-        print(f"JSON paths not equal to 4: {paths}", file=sys.stderr)
+    if len(paths) != 2 * len(bots):
+        print(f"JSON paths not equal to {2 * len(bots)}: {paths}", file=sys.stderr)
         return False
     episode_info_suffix = "_episode_info.json"
 
@@ -102,7 +104,7 @@ def verify_json_paths(paths: List[Path], bot1_name: str, bot2_name: str) -> bool
         endswith_info = sum(str(p).endswith(episode_info_suffix) for p in bot_files)
         return endswith_info == 1
 
-    return check_for_bot(bot1_name) and check_for_bot(bot2_name)
+    return all(check_for_bot(bot) for bot in bots)
 
 
 def get_video_frame_count(video_path: Path) -> Optional[int]:
@@ -125,10 +127,8 @@ def get_json_top_level_count(json_path: Path) -> Optional[int]:
 def verify_contents_per_bot(
     video_paths: List[Path],
     json_paths_no_info: List[Path],
-    bot1_name: str,
-    bot2_name: str,
+    bots: List[str],
 ) -> bool:
-    bots = [bot1_name, bot2_name]
     for bot in bots:
         video_path = next((p for p in video_paths if bot in str(p)), None)
         json_path = next((p for p in json_paths_no_info if bot in str(p)), None)
@@ -152,6 +152,87 @@ def verify_contents_per_bot(
             )
             return False
     return True
+
+
+def _verify_voxel_count(
+    npz_path: Path,
+    key: EpisodeKey,
+    jsons_by_key: Dict[EpisodeKey, List[Path]],
+    bots: List[str],
+) -> None:
+    """Warn if a voxel file's timestep count differs from its action trace."""
+    bot = next((b for b in bots if b in npz_path.name), None)
+    if bot is None:
+        return
+    action_json = next(
+        (
+            p
+            for p in jsons_by_key.get(key, [])
+            if bot in p.name and not p.name.endswith("_episode_info.json")
+        ),
+        None,
+    )
+    if action_json is None:
+        return
+    try:
+        n_actions = get_json_top_level_count(action_json)
+        n_voxels = voxel_timestep_count(npz_path)
+    except Exception as exc:  # noqa: BLE001
+        print(f"Could not verify voxel count for {npz_path}: {exc}", file=sys.stderr)
+        return
+    if n_voxels != n_actions:
+        print(
+            f"Warning: voxel timesteps {n_voxels} != action count {n_actions} "
+            f"for {npz_path}",
+            file=sys.stderr,
+        )
+
+
+def copy_voxel_outputs(
+    aligned_dir: Path,
+    valid_keys: List[EpisodeKey],
+    jsons_by_key: Dict[EpisodeKey, List[Path]],
+    instance_ids: Optional[Set[str]],
+    destination_root: Path,
+    combined_prefix: str,
+    bots: List[str],
+) -> int:
+    """Copy per-episode voxel (.npz) and camera-state (.json) files for valid keys.
+
+    These exist only when voxel recording was enabled, so an unrecorded run
+    copies nothing.  Each voxel file's timestep count is checked against the
+    matching action trace.
+    """
+    extras_by_key: Dict[EpisodeKey, List[Path]] = defaultdict(list)
+    for entry in aligned_dir.iterdir():
+        if not entry.is_file():
+            continue
+        if not (
+            entry.name.endswith("_voxels.npz")
+            or entry.name.endswith("_camera_state.json")
+        ):
+            continue
+        key = parse_episode_and_instance(entry.name)
+        if key is None:
+            continue
+        if instance_ids is not None and key.instance_id not in instance_ids:
+            continue
+        extras_by_key[key].append(entry)
+
+    copied = 0
+    for key in sorted(set(valid_keys), key=lambda k: (k.instance_id, k.episode_id)):
+        for src in extras_by_key.get(key, []):
+            if src.name.endswith("_voxels.npz"):
+                _verify_voxel_count(src, key, jsons_by_key, bots)
+            dst_name = strip_timestamp_prefix(src.name)
+            if combined_prefix:
+                dst_name = combined_prefix + "_" + dst_name
+            dst = destination_root / dst_name
+            if dst.exists():
+                continue
+            shutil.copy2(str(src), str(dst))
+            copied += 1
+    return copied
 
 
 def process_source_dir(
@@ -238,8 +319,8 @@ def process_source_dir(
         video_paths = videos_by_key.get(key, [])
         json_paths = jsons_by_key.get(key, [])
         if not verify_video_paths(
-            video_paths, args.bot1_name, args.bot2_name
-        ) or not verify_json_paths(json_paths, args.bot1_name, args.bot2_name):
+            video_paths, args.bots
+        ) or not verify_json_paths(json_paths, args.bots):
             invalid_keys_because_paths.append(key)
             continue
         json_paths_no_info = [
@@ -248,8 +329,7 @@ def process_source_dir(
         if not verify_contents_per_bot(
             video_paths,
             json_paths_no_info,
-            args.bot1_name,
-            args.bot2_name,
+            args.bots,
         ):
             invalid_keys_because_contents.append(key)
             continue
@@ -315,6 +395,17 @@ def process_source_dir(
             shutil.copy2(str(src), str(dst))
             copied_jsons += 1
 
+    # Carry per-episode voxel + camera-state files (present only when recorded).
+    copied_voxels = copy_voxel_outputs(
+        aligned_dir,
+        valid_keys,
+        jsons_by_key,
+        instance_ids,
+        destination_root,
+        combined_prefix,
+        args.bots,
+    )
+
     # Report
     print(f"[{source_dir}] Completed writing to {destination_root}.")
     for inst in sorted(episodes_per_instance.keys()):
@@ -322,6 +413,8 @@ def process_source_dir(
         print(f"[{source_dir}] Instance {inst}: total episodes={total}")
     print(f"[{source_dir}] Videos copied -> total: {copied_videos}")
     print(f"[{source_dir}] JSONs copied   -> total: {copied_jsons}")
+    if copied_voxels:
+        print(f"[{source_dir}] Voxel files copied -> total: {copied_voxels}")
 
     if missing_json_keys:
         print(
@@ -370,16 +463,10 @@ def main() -> None:
         help="Optional directory in which to create the final dataset.",
     )
     parser.add_argument(
-        "--bot1-name",
-        type=str,
-        default="Alpha",
-        help="First bot name to validate in video paths (default: Alpha).",
-    )
-    parser.add_argument(
-        "--bot2-name",
-        type=str,
-        default="Bravo",
-        help="Second bot name to validate in video paths (default: Bravo).",
+        "--bots",
+        nargs="+",
+        default=["Alpha", "Bravo"],
+        help="Bot names to validate in video paths (default: Alpha Bravo).",
     )
     args = parser.parse_args()
 

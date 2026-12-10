@@ -3,7 +3,7 @@ API reference
 
 Episodes loop
 ~~~~~~~~~~~~~
-`[Source] <https://github.com/solaris-wm/solaris-engine/blob/dev/controller/episodes-loop.js>`_
+`[Source] <https://github.com/solaris-wm/solaris-engine/blob/v2.0/controller/episodes-loop.js>`_
 
 .. js:autofunction:: episodes-loop.getOnSpawnFn
 
@@ -39,7 +39,7 @@ Episodes loop
 Episode classes
 ~~~~~~~~~~~~~~~
 
-`[Source] <https://github.com/solaris-wm/solaris-engine/blob/dev/controller/episode-handlers>`_
+`[Source] <https://github.com/solaris-wm/solaris-engine/blob/v2.0/controller/episode-handlers>`_
 
 All episode handlers extend :js:class:`episode-handlers/base-episode.BaseEpisode` and implement
 :js:meth:`episode-handlers/base-episode.BaseEpisode.entryPoint` (and optionally
@@ -74,9 +74,19 @@ Training episodes
 .. js:autoclass:: episode-handlers/build-tower-episode.BuildTowerEpisode
    :members:
 
+.. _api-episode-buildTowerNp:
+
+.. js:autoclass:: episode-handlers/build-tower-np-episode.BuildTowerNpEpisode
+   :members:
+
 .. _api-episode-chase:
 
 .. js:autoclass:: episode-handlers/chase-episode.ChaseEpisode
+   :members:
+
+.. _api-episode-chaseNp:
+
+.. js:autoclass:: episode-handlers/chase-np-episode.ChaseNpEpisode
    :members:
 
 .. _api-episode-collector:
@@ -109,6 +119,11 @@ Training episodes
 .. js:autoclass:: episode-handlers/pvp-episode.PvpEpisode
    :members:
 
+.. _api-episode-randomExplore:
+
+.. js:autoclass:: episode-handlers/random-explore-episode.RandomExploreEpisode
+   :members:
+
 .. _api-episode-straightLineWalk:
 
 .. js:autoclass:: episode-handlers/straight-line-episode.StraightLineEpisode
@@ -119,9 +134,19 @@ Training episodes
 .. js:autoclass:: episode-handlers/tower-bridge-episode.TowerBridgeEpisode
    :members:
 
+.. _api-episode-walkBackward:
+
+.. js:autoclass:: episode-handlers/walk-backward-episode.WalkBackwardEpisode
+   :members:
+
 .. _api-episode-walkLook:
 
 .. js:autoclass:: episode-handlers/walk-look-episode.WalkLookEpisode
+   :members:
+
+.. _api-episode-walkLookNp:
+
+.. js:autoclass:: episode-handlers/walk-look-np-episode.WalkLookNpEpisode
    :members:
 
 .. _api-episode-walkLookAway:
@@ -132,19 +157,14 @@ Training episodes
 Eval episodes
 ^^^^^^^^^^^^^
 
-.. _api-episode-bothLookAwayEval:
+.. _api-episode-coMovementEval:
 
-.. js:autoclass:: episode-handlers/eval/both-look-away-eval-episode.BothLookAwayEvalEpisode
+.. js:autoclass:: episode-handlers/eval/co-movement-eval-episode.CoMovementEvalEpisode
    :members:
 
 .. _api-episode-oneLooksAwayEval:
 
 .. js:autoclass:: episode-handlers/eval/one-looks-away-eval-episode.OneLooksAwayEvalEpisode
-   :members:
-
-.. _api-episode-rotationEval:
-
-.. js:autoclass:: episode-handlers/eval/rotation-eval-episode.RotationEvalEpisode
    :members:
 
 .. _api-episode-structureEval:
@@ -171,7 +191,7 @@ Eval episodes
 Primitives
 ~~~~~~~~~~
 
-`[Source] <https://github.com/solaris-wm/solaris-engine/blob/dev/controller/primitives>`_
+`[Source] <https://github.com/solaris-wm/solaris-engine/blob/v2.0/controller/primitives>`_
 
 .. _api-building:
 
