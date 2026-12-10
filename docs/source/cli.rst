@@ -33,7 +33,7 @@ Options
      - Default
      - Description
    * - ``--output-dir DIR``
-     - ``output2``
+     - ``output``
      - Base data directory for outputs
    * - ``--num-batches N``
      - ``2``
