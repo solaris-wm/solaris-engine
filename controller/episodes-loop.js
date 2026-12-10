@@ -143,17 +143,14 @@ function isEvalEpisode(episodeInstance) {
 const defaultEpisodeTypes = [
   "straightLineWalk",
   "chase",
-  "chaseNp",
   "orbit",
   "walkLook",
-  "walkLookNp",
   "buildHouse",
   "walkLookAway",
   "pvp",
   "pve",
   "buildStructure",
   "buildTower",
-  "buildTowerNp",
   "mine",
   "towerBridge",
   "collector",
@@ -179,6 +176,13 @@ const episodeTypes = isCustomEpisodeTypes
  * @type {string[]}
  */
 const singlePlayerEpisodeTypes = ["randomExplore", "walkBackward"];
+
+/**
+ * Episode types run instead of the default list when there are more than two
+ * players and EPISODE_TYPES is not set: the N-player variants of base types.
+ * @type {string[]}
+ */
+const nPlayerEpisodeTypes = ["chaseNp", "walkLookNp", "buildTowerNp"];
 
 function formatDateForFilename(date) {
   /**
@@ -637,11 +641,14 @@ function getOnSpawnFn(bot, host, actRecorderPort, coordinator, args) {
     // Respect world type for eligible episode filtering
     const worldType = (args.world_type || "flat").toLowerCase();
     const isFlatWorld = worldType === "flat";
-    const needsNPlayerSupport = coordinator.getAllPlayerNames().length > 2;
-    const allEpisodeTypes =
-      !isCustomEpisodeTypes && coordinator.getAllPlayerNames().length === 1
-        ? singlePlayerEpisodeTypes
-        : episodeTypes;
+    const numPlayers = coordinator.getAllPlayerNames().length;
+    const needsNPlayerSupport = numPlayers > 2;
+    let allEpisodeTypes = episodeTypes;
+    if (!isCustomEpisodeTypes && numPlayers === 1) {
+      allEpisodeTypes = singlePlayerEpisodeTypes;
+    } else if (!isCustomEpisodeTypes && needsNPlayerSupport) {
+      allEpisodeTypes = nPlayerEpisodeTypes;
+    }
     const worldEligible = isFlatWorld
       ? allEpisodeTypes
       : allEpisodeTypes.filter(
