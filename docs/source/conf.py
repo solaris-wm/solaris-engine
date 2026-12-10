@@ -46,6 +46,12 @@ html_theme = "furo"
 html_static_path = ["_static"]
 html_title = project
 
+# Version banner. The Pages workflow sets DOCS_ANNOUNCEMENT for each build: the
+# latest docs at the site root and the v1 docs at /v1/. Local builds have no banner.
+_announcement = os.environ.get("DOCS_ANNOUNCEMENT", "").strip()
+if _announcement:
+    html_theme_options = {"announcement": _announcement}
+
 ogp_site_url = "https://solaris-wm.github.io/solaris-engine/"  # final docs base URL
 ogp_image = (
     "https://solaris-wm.github.io/solaris-engine/_static/solaris-engine-socials.png"
