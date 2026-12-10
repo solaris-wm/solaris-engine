@@ -36,7 +36,6 @@ BASE_DATA_COLLECTION_DIR=$BASE_DATA_DIR/data_collection/eval
 EVAL_TIME_SET_DAY=${EVAL_TIME_SET_DAY:-1}
 
 # List of eval episode types to run
-# structureNoPlaceEval is used for debugging, but not part of the eval dataset
 EVAL_TYPES=("translationEval" "structureEval" "turnToLookEval" "turnToLookOppositeEval" "oneLooksAwayEval" "coMovementEval")
 
 for BATCH_NAME in "${EVAL_TYPES[@]}"; do
