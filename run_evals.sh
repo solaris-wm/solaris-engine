@@ -92,7 +92,7 @@ for BATCH_NAME in "${EVAL_TYPES[@]}"; do
         --viewer_rendering_disabled 1 \
         --gpu_mode egl \
         --eval_time_set_day $EVAL_TIME_SET_DAY \
-        --flatland_world_disable_structures $FLATLAND_WORLD_DISABLE_STRUCTURES  # For structureEval this is enabled manually
+        --flatland_world_disable_structures $FLATLAND_WORLD_DISABLE_STRUCTURES
 
     python3 orchestrate.py start --build --compose-dir "$COMPOSE_DIR" --logs-dir "$BATCH_DIR/logs" --num-players $NUM_PLAYERS
     python3 orchestrate.py status --compose-dir "$COMPOSE_DIR" --logs-dir "$BATCH_DIR/logs" --num-players $NUM_PLAYERS
@@ -112,6 +112,3 @@ echo "All eval episodes completed!"
 echo "=========================================="
 
 python3 postprocess/prepare_eval_datasets.py --source-dir $BASE_DATA_COLLECTION_DIR --destination-dir $BASE_DATA_DIR/datasets/eval
-
-# echo "Annotating some of the videos"
-# python3 postprocess/annotate_video_batch.py $BASE_DATA_DIR/datasets/eval
