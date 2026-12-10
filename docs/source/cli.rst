@@ -54,7 +54,7 @@ Options
      - ``2``
      - Number of player bots per instance. Each instance spawns ``N`` controller, camera, spectator, and ``act_recorder`` containers (plus a single Minecraft server). The NVENC encoder cap of 8 sessions/GPU also bounds the per-instance count: max ``floor(8 / N)`` instances. ``run.sh`` works out of the box for up to 3 players (skins are bundled for Alpha, Bravo, and Charlie); 4 to 8 players are untested and require calling :ref:`generate_compose.py <generate-compose-py>` directly with ``--skins``; more than 8 is not supported. With more than 2 players, only episode types that declare ``SUPPORTS_N_PLAYER`` are scheduled (currently ``chaseNp``, ``walkLookNp``, ``buildTowerNp``).
    * - ``--dataset-name NAME``
-     - ``multiplayer``
+     - ``duet``
      - Name of the output dataset under ``<output-dir>/datasets/``
    * - ``--filter-water-episodes true|false``
      - ``true``
