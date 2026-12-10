@@ -7,7 +7,7 @@ Episode Types
 Training
 --------
 
-Below are the 14 base training episode types, three N-player variants and two single-player types. The base episodes assume two participants ("one bot does X, the other observes") and run only with ``--num-players 2``. The three episode types whose name ends in ``Np`` (``chaseNp``, ``walkLookNp``, ``buildTowerNp``) are explicit N-player generalisations of their base counterparts; with more than 2 players they are the only types scheduled. The two single-player types (``randomExplore``, ``walkBackward``) do not involve a second bot. A ``--num-players 1`` run schedules them by default, because every type in the default set needs a second player; with two or more players they run only when named with ``--episode-types``.
+Below are the 14 base training episode types, three N-player variants and two single-player types. The base episodes assume two participants ("one bot does X, the other observes") and run only with ``--num-players 2``. The three episode types whose name ends in ``Np`` (``chaseNp``, ``walkLookNp``, ``buildTowerNp``) are explicit N-player generalisations of their base counterparts; with more than 2 players they are the only types scheduled. A 2-player run schedules them only when named with ``--episode-types``. The two single-player types (``randomExplore``, ``walkBackward``) do not involve a second bot. A ``--num-players 1`` run schedules them by default, because every type in the default set needs a second player; with two or more players they run only when named with ``--episode-types``.
 
 :js:class:`straightLineWalk <episode-handlers.straight-line-episode.StraightLineEpisode>`
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
