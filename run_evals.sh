@@ -2,6 +2,7 @@
 
 # Defaults
 BASE_DATA_DIR="output"
+# Eval episodes are 2-player only.
 NUM_PLAYERS=2
 PLAYERS=(alpha bravo charlie delta echo foxtrot golf hotel india juliett kilo lima mike november oscar papa quebec romeo sierra tango uniform victor whiskey xray yankee zulu)
 
@@ -12,14 +13,9 @@ while [[ $# -gt 0 ]]; do
             BASE_DATA_DIR="$2"
             shift 2
             ;;
-        --num-players)
-            NUM_PLAYERS="$2"
-            shift 2
-            ;;
         -h|--help)
             echo "Usage: $0 [OPTIONS]"
             echo "  --output-dir DIR   Base data directory (default: output)"
-            echo "  --num-players N    Players per instance (default: 2)"
             echo "  -h, --help         Show this help"
             exit 0
             ;;
