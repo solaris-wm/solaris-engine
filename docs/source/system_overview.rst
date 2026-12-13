@@ -148,7 +148,7 @@ ensuring correct causality (observations come after actions).
 Datasets Preparation
 --------------------
 
-As a last step, the engine transforms the collected data into the training and evaluation dataset formats `Solaris <https://github.com/solaris-wm/solaris>`_ model code expects. Although the final format of training and eval datasets is the same, the procedure of obtaining them differs depending on the dataset type.
+As a last step, the engine transforms the collected data into the training and evaluation dataset formats `Solaris <https://github.com/solaris-wm/solaris/tree/v1.0>`_ model code expects. Although the final format of training and eval datasets is the same, the procedure of obtaining them differs depending on the dataset type.
 
 Training
 ~~~~~~~~
@@ -183,7 +183,7 @@ It does its rendering on the GPU and requires the host machine to have one to en
 The controller bot, spectator bot, and ``act_recording`` Docker containers all share the ``solaris-engine-base`` Docker image that has both Node and Python environments set up. 
 The Minecraft server uses the publicly available ``itzg/minecraft-server`` Docker image.
 
-All postprocessing happens on the host inside the conda environment created by `env.yaml <https://github.com/solaris-wm/solaris-engine/blob/dev/env.yaml>`_ file.
+All postprocessing happens on the host inside the conda environment created by `env.yaml <https://github.com/solaris-wm/solaris-engine/blob/v1.0/env.yaml>`_ file.
 
 Third-party Dependencies
 ------------------------
