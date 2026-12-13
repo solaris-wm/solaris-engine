@@ -28,13 +28,13 @@ jobs:
         uses: actions/checkout@v4
 
       # The site root has the docs of the pushed branch (the latest version).
-      # /v1/ has the docs of the v1.0 tag. sphinx-js parses the JS sources, so the
-      # v1 build needs the full v1.0 tree. A move of the v1.0 tag does not start
-      # this workflow: after you move the tag, run it again with workflow_dispatch.
-      - name: Checkout v1.0 tag
+      # /v1/ has the docs of the v1 branch. sphinx-js parses the JS sources, so the
+      # v1 build needs the full v1 tree. A push to v1 does not start this workflow.
+      # The rebuild-v1-docs workflow on the v1 branch starts it with workflow_dispatch.
+      - name: Checkout v1 branch
         uses: actions/checkout@v4
         with:
-          ref: v1.0
+          ref: v1
           path: v1src
 
       - name: Set up Miniconda
