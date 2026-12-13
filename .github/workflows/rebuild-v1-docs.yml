@@ -1,0 +1,22 @@
+name: Rebuild v1 docs
+
+# The Pages workflow on main builds the site root from main and /v1/ from the
+# v1 branch. A push to v1 does not start it. This workflow starts it, so the
+# /v1/ docs show each push to v1.
+on:
+  push:
+    branches:
+      - v1
+  workflow_dispatch:
+
+permissions:
+  actions: write
+
+jobs:
+  dispatch:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Run the Pages workflow on main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run pages.yml --repo "${{ github.repository }}" --ref main
