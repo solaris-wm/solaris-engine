@@ -1,13 +1,12 @@
 ![SolarisEngine](docs/source/_static/logo.png)
 
-> [!NOTE]
-> This is **SolarisEngine v2**. It is the code for arXiv v3 of the paper ([arXiv](https://arxiv.org/abs/2602.22208)).
-> The code for arXiv v1 and v2 is **SolarisEngine v1**. See the [`v1.0` tag](https://github.com/solaris-wm/solaris-engine/tree/v1.0).
-> For v1, read the [v1 documentation](https://solaris-wm.github.io/solaris-engine/v1/).
-
 ![SolarisEngine dataset collage](docs/source/_static/dataset-collage.gif)
 
 This repository contains a multiplayer data collection framework for Minecraft. It uses [Mineflayer](https://github.com/PrismarineJS/mineflayer) bots to collect collaborative gameplay. The framework records the official Minecraft graphics annotated with ground truth action for every player.
+
+## Versions
+
+This is SolarisEngine v2. It is the code for arXiv v3 of the paper ([arXiv](https://arxiv.org/abs/2602.22208)). The code for arXiv v1 and v2 is SolarisEngine v1. It is on the [`v1` branch](https://github.com/solaris-wm/solaris-engine/tree/v1). For v1, read the [v1 documentation](https://solaris-wm.github.io/solaris-engine/v1/).
 
 ## What's new in v2
 
